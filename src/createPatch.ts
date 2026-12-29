@@ -16,7 +16,18 @@ const parseToJSON = (v: any): any => {
   }
 }
 
-// make this symbols
+// hashObject treats an array like an object with the same numeric keys.
+// Include container types at every depth when looking up reusable elements.
+const containerTypes = (v: any): string => {
+  let types = Array.isArray(v) ? 'a' : 'o'
+  for (const key in v) {
+    const child = v[key]
+    if (child !== null && typeof child === 'object') {
+      types += containerTypes(child)
+    }
+  }
+  return types
+}
 
 // check faster way - map or this
 const parseValue = (v: any) => {
@@ -36,7 +47,7 @@ const parseValue = (v: any) => {
     if ('toJSON' in v && typeof v.toJSON === 'function') {
       return v.toJSON()
     }
-    return '___obj' + hashObject(v)
+    return '___obj' + containerTypes(v) + hashObject(v)
   }
   // very long string might be a problem...
   return v
@@ -204,11 +215,7 @@ const compareNode = (
             result[key] = r
           }
         } else {
-          const isDiff = arrayDiff(a, b, ctx)
-          if (isDiff && isDiff.length > 1) {
-            r = [0, isDiff]
-            result[key] = r
-          }
+          result[key] = [0, b]
         }
       } else if ('toJSON' in a && typeof a.toJSON === 'function') {
         if ('toJSON' in b && typeof b.toJSON === 'function') {
@@ -223,8 +230,10 @@ const compareNode = (
         }
       } else {
         r = {}
-        if (a && a.constructor === Array && a.length) {
+        if (a && a.constructor === Array) {
           r.___$toObject = true
+          // Compare the enumerable keys that survive conversion, not Array.length.
+          a = { ...a }
         }
         for (const key in b) {
           if (!(key in a)) {
@@ -322,6 +331,7 @@ export const createPatch = (a: any, b: any, ctx?: Options) => {
 
         if (a.constructor === Array) {
           result.___$toObject = true
+          a = { ...a }
         }
 
         for (const key in b) {

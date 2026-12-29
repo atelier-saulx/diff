@@ -146,6 +146,30 @@ test('Array to Object Nested', async (t) => {
   t.deepEqual(applyPatch(a, patch), b, 'is equal')
 })
 
+test('Nested properties can change between arrays and objects', (t) => {
+  for (const [from, to] of [
+    [{ x: {} }, { x: [1] }],
+    [{ x: [] }, { x: { a: 1 } }],
+    [{ x: [] }, { x: {} }],
+    [{ x: [1] }, { x: { length: 1 } }],
+    [{ x: { 0: 1 } }, { x: [1] }],
+  ]) {
+    t.deepEqual(applyPatch(cp(from), diff(from, to)), to)
+  }
+})
+
+test('Array copies distinguish arrays from objects with the same keys', (t) => {
+  for (const [from, to] of [
+    [[{}], [[]]],
+    [[[1]], [{ 0: 1 }]],
+    [[[1]], [{ length: 1 }]],
+    [[{}, []], [[], {}]],
+    [[{ x: [] }], [{ x: {} }]],
+  ]) {
+    t.deepEqual(applyPatch(cp(from), diff(from, to)), to)
+  }
+})
+
 test('Array', async (t) => {
   const a = ['a', 'b', 'c', 'd']
   const b = ['x', 'x', 'a', 'b', 'z', 'c', 'd']
